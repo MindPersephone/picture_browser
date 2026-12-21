@@ -1,15 +1,16 @@
-use std::env;
 use std::path::Path;
 use std::sync::RwLock;
+use std::{env, io};
 
 use actix_files::NamedFile;
 use actix_web::body::BoxBody;
+use clap_complete::{generate, Generator, Shell};
 use log::{info, warn};
 
 use actix_web::http::header::ContentType;
 use actix_web::middleware::Logger;
 use actix_web::{web, App, HttpRequest, HttpResponse, HttpServer, Responder, Result};
-use clap::{Parser, ValueEnum};
+use clap::{Command, CommandFactory, Parser, ValueEnum, ValueHint};
 use env_logger::Env;
 use rand::prelude::*;
 use tera::{Context, Tera};
@@ -102,7 +103,8 @@ struct Parameters {
     #[arg(
         index = 1,
         required = true,
-        help = "file system path to the images to host"
+        help = "file system path to the images to host",
+        value_hint = ValueHint::AnyPath,
     )]
     pub path: String,
 
@@ -129,6 +131,9 @@ struct Parameters {
         help = "Don't open the web browser automatically"
     )]
     pub no_browser: bool,
+
+    #[arg(long = "generate", help = "generate shell completions")]
+    pub generator: Option<Shell>,
 }
 
 #[derive(ValueEnum, Copy, Clone, Debug, PartialEq, Eq)]
@@ -148,10 +153,21 @@ impl std::fmt::Display for FilterParameter {
     }
 }
 
+fn print_completions<G: Generator>(generator: G, cmd: &mut Command) {
+    generate(generator, cmd, "picture_browser", &mut io::stdout());
+}
+
 #[actix_web::main]
 async fn main() {
     env_logger::init_from_env(Env::default().default_filter_or("info"));
     let args = Parameters::parse();
+
+    if let Some(generator) = args.generator {
+        eprintln!("Generating completion file for {generator:?}...");
+        print_completions(generator, &mut Parameters::command());
+
+        return;
+    }
 
     let images: Vec<ImageInfo> = find_files(&args.path, args.filter, args.recursive);
     info!("Found {} files", images.len());
@@ -189,7 +205,7 @@ async fn main() {
         );
         "0.0.0.0"
     } else {
-        "127.0.0.1"
+        "localhost"
     };
 
     let server_builder = HttpServer::new(move || {
