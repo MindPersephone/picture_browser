@@ -93,7 +93,7 @@
               theVideo.setAttribute("height", resultSize[1]);
 
               // we also need to resize the parent div as that might not have been given a height when the page loaded.
-              theVideo.parentNode.style.height = resultSize[1];
+              theVideo.parentNode.parentNode.style.height = resultSize[1];
 
               console.log(
                 "VIDEO: ",
@@ -191,8 +191,12 @@
 
             function createElement(parent) {
               const pvUrl = parent.getAttribute("pv_url");
+              const pvWidth = parent.getAttribute("pv_width");
+              const pvHeight = parent.getAttribute("pv_height");
               let linkEl = document.createElement("a");
               linkEl.href = pvUrl;
+
+
               if (parent.hasAttribute("pv_video")) {
                 linkEl.appendChild(createVideo(parent));
               } else {
@@ -210,7 +214,16 @@
                 let el = entry.target;
                 if (entry.intersectionRatio == 0) {
                   if (el.hasChildNodes) {
+                    if (el.hasAttribute("pv_video") && el.firstChild) {
+                      let videoEl = el.firstChild.firstChild; // a, video
+                      let sourceEl = el.firstChild;
+                      if (sourceEl && sourceEl.hasAttribute("src")) {
+                        sourceEl.removeAttribute('src'); // empty source
+                        sourceEl.load();
+                      }
+                    }
                     el.replaceChildren();
+
                     el.classList.remove("with_image");
                   }
 
@@ -231,25 +244,27 @@
             function videoPlayCallback(entries) {
               entries.forEach((entry) => {
                 const el = entry.target;
+                if (el.firstChild) {
                 const videoEl = el.firstChild.firstChild;
-                // scrolled on screen before it finished loading?
-                if (videoEl) {
-                  if (entry.intersectionRatio == 0) {
-                    if (!videoEl.paused) {
-                      videoEl.pause();
-                      videoEl.setAttribute(
-                        "pv_started",
-                        "false",
-                      );
-                    }
-                  } else {
-                    const started =
-                      videoEl.getAttribute("pv_started") ||
-                      "false";
-                    if (videoEl.paused && started != "true") {
-                      console.debug("starting video!");
-                      videoEl.play();
-                      videoEl.setAttribute("pv_started", "true");
+                  // scrolled on screen before it finished loading?
+                  if (videoEl) {
+                    if (entry.intersectionRatio == 0) {
+                      if (!videoEl.paused) {
+                        videoEl.pause();
+                        videoEl.setAttribute(
+                          "pv_started",
+                          "false",
+                        );
+                      }
+                    } else {
+                      const started =
+                        videoEl.getAttribute("pv_started") ||
+                        "false";
+                      if (videoEl.paused && started != "true") {
+                        console.debug("starting video!");
+                        videoEl.play();
+                        videoEl.setAttribute("pv_started", "true");
+                      }
                     }
                   }
                 }
